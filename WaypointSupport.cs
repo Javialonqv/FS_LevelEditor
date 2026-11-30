@@ -50,6 +50,7 @@ namespace FS_LevelEditor
         int currentWaypointID;
         LE_Waypoint currentWaypoint;
         bool currentlyMoving = false;
+        bool legHookActive = false; // True between OnWaypointMovementLegStarted and OnWaypointMovementLegFinished.
         public bool IsCurrentlyMoving => moveObjectCoroutine != null;
         public bool CanCarryPlayer => targetObject.carriesPlayer;
 
@@ -73,6 +74,12 @@ namespace FS_LevelEditor
         public virtual int? maxWaypointsCount => null;
         public virtual bool showWaypointsOnPlaymode => false;
         public virtual bool alwaysShowOnEditor => false; // This will also make the waypoints opaque (non-transparent).
+        // Moving Platforms only turn to the waypoint's rotation AFTER reaching it (quickly), not smoothly while traveling.
+        public virtual bool rotateOnlyWhenReached => targetObject is LE_Moving_Platform;
+        // Like in the main game, saws never rotate while traveling, they just face their NEXT waypoint while waiting at a waypoint (only if the wait time is above 0).
+        public virtual bool facesNextWaypointWhileWaiting => targetObject is LE_Saw;
+        const float FACE_NEXT_WAYPOINT_SPEED_MULTIPLIER = 5f; // Same as ScieScript.sideSpeedMultiplier in LE_Saw: the turn takes wait time / 5.
+        const float ROTATE_WHEN_REACHED_SPEED = 720f; // Degrees per second.
 
         bool playerIsAbove = false;
         public static WaypointSupport objectWithPlayerAbove = null;
@@ -308,7 +315,8 @@ namespace FS_LevelEditor
 
             yield return new WaitForSeconds(targetObject.startDelay);
 
-            // A waypoint's MoveSpeed applies to the movement that starts from it. When resuming after a stop, keep the speed of the waypoint we're resuming from instead of resetting to the object's speed.
+            // A waypoint's MoveSpeed applies to the movement that starts from it (the object's speed is used for the first leg).
+            // When resuming after a stop, keep the speed of the waypoint we're resuming from instead of resetting to the object's speed.
             currentMovingSpeed = currentWaypointID > 0 && currentWaypointID <= spawnedWaypoints.Count
                 ? spawnedWaypoints[currentWaypointID - 1].GetProperty<float>("MoveSpeed")
                 : targetObject.movingSpeed;
@@ -326,7 +334,12 @@ namespace FS_LevelEditor
                 Vector3 totalScaleDiff = cachedWaypointScales[currentWaypointID] - transform.localScale;
 
                 float totalPosDuration = totalPosDistance.magnitude > 0.001f ? totalPosDistance.magnitude / currentMovingSpeed : 0f;
-                float totalRotDuration = totalRotDiff.magnitude > 0.001f ? totalRotDiff.magnitude / currentMovingSpeed : 0f;
+                // Waypoint that only rotates/scales the object in place (same position): it must rotate normally, even for saws and MPs.
+                bool isInPlaceLeg = totalPosDistance.magnitude <= 0.001f;
+                bool facesNextWaypoint = facesNextWaypointWhileWaiting && !isInPlaceLeg;
+                bool rotateAfterReaching = rotateOnlyWhenReached && !isInPlaceLeg;
+                bool noRotationWhileTraveling = rotateAfterReaching || facesNextWaypoint;
+                float totalRotDuration = !noRotationWhileTraveling && totalRotDiff.magnitude > 0.001f ? totalRotDiff.magnitude / currentMovingSpeed : 0f;
                 float totalScaleDuration = totalScaleDiff.magnitude > 0.001f ? totalScaleDiff.magnitude / currentMovingSpeed : 0f;
 
                 // Use distance diff by default (but never shorter than the scale change needs), if 0, then use the max value of either rotation or scale duration.
@@ -337,11 +350,16 @@ namespace FS_LevelEditor
                 }
 
                 // Start rotation and scale tween now, so they keep running on background.
-                RotationTweener tweenRotation = RotationTweener.RotateTo(gameObject, cachedWaypointRotations[currentWaypointID], totalDuration, RotationPath.Shortest);
+                RotationTweener tweenRotation = noRotationWhileTraveling ? null : RotationTweener.RotateTo(gameObject, cachedWaypointRotations[currentWaypointID], totalDuration, RotationPath.Shortest);
                 ScaleTweener tweenScale = ScaleTweener.ScaleTo(gameObject, cachedWaypointScales[currentWaypointID], totalDuration);
 
                 // Do the movement by steps, so we can also apply the position to the objects to move (cubes).
                 currentlyMoving = true;
+                if (!legHookActive)
+                {
+                    legHookActive = true;
+                    targetObject.OnWaypointMovementLegStarted();
+                }
                 while (Vector3.Distance(cachedWaypointPositions[currentWaypointID], transform.position) > 0.01f)
                 {
                     Vector3 oldPos = transform.position;
@@ -371,15 +389,59 @@ namespace FS_LevelEditor
                 }
                 currentlyMoving = false;
                 currentVelocity = Vector3.zero;
+                if (legHookActive)
+                {
+                    legHookActive = false;
 
-                while (tweenRotation.isPlaying || tweenScale.isPlaying)
+                    bool isFinalWaypoint = currentWaypointID == spawnedWaypoints.Count - 1;
+                    bool loopsBack = targetObject.waypointMode == WaypointMode.LOOP || targetObject.waypointMode == WaypointMode.TRAVEL_BACK;
+                    bool continues = currentWaypoint.GetProperty<float>("WaitTime") <= 0f
+                        && !targetObject.stopAtEveryWaypoint && !currentWaypoint.GetProperty<bool>("StopHere")
+                        && !(isFinalWaypoint && !loopsBack);
+                    targetObject.OnWaypointMovementLegFinished(continues);
+                }
+
+                while ((tweenRotation && tweenRotation.isPlaying) || tweenScale.isPlaying)
                 {
                     yield return null;
                 }
 
+                if (rotateAfterReaching)
+                {
+                    // Now that the waypoint was reached, turn to its rotation (fast but smooth).
+                    float angle = Quaternion.Angle(transform.rotation, Quaternion.Euler(cachedWaypointRotations[currentWaypointID]));
+                    if (angle > 0.1f)
+                    {
+                        RotationTweener reachedRotation = RotationTweener.RotateTo(gameObject, cachedWaypointRotations[currentWaypointID], Mathf.Max(angle / ROTATE_WHEN_REACHED_SPEED, 0.05f), RotationPath.Shortest);
+                        while (reachedRotation.isPlaying)
+                        {
+                            yield return null;
+                        }
+                    }
+                }
+
                 currentMovingSpeed = currentWaypoint.GetProperty<float>("MoveSpeed");
 
-                yield return new WaitForSeconds(currentWaypoint.GetProperty<float>("WaitTime"));
+                float waitTimeHere = currentWaypoint.GetProperty<float>("WaitTime");
+
+                if (facesNextWaypoint && waitTimeHere > 0f)
+                {
+                    int nextWaypointID = currentWaypointID + 1;
+                    if (nextWaypointID >= spawnedWaypoints.Count && (targetObject.waypointMode == WaypointMode.LOOP || targetObject.waypointMode == WaypointMode.TRAVEL_BACK))
+                        nextWaypointID = 0;
+
+                    if (nextWaypointID < spawnedWaypoints.Count)
+                    {
+                        Vector3 toNext = cachedWaypointPositions[nextWaypointID] - transform.position;
+                        if (toNext.sqrMagnitude > 0.0001f)
+                        {
+                            Quaternion facing = Quaternion.LookRotation(toNext.normalized, transform.up);
+                            RotationTweener.RotateTo(gameObject, facing.eulerAngles, waitTimeHere / FACE_NEXT_WAYPOINT_SPEED_MULTIPLIER, RotationPath.Shortest);
+                        }
+                    }
+                }
+
+                yield return new WaitForSeconds(waitTimeHere);
 
                 if (targetObject.stopAtEveryWaypoint || currentWaypoint.GetProperty<bool>("StopHere"))
                 {
@@ -412,6 +474,12 @@ namespace FS_LevelEditor
             NativeModLoader.Instance.StopCoroutine(moveObjectCoroutine);
             moveObjectCoroutine = null;
             currentVelocity = Vector3.zero;
+            currentlyMoving = false;
+            if (legHookActive)
+            {
+                legHookActive = false;
+                if (targetObject) targetObject.OnWaypointMovementLegFinished(false);
+            }
 
             RotationTweener.StopRotation(gameObject);
             ScaleTweener.StopRotation(gameObject);
@@ -600,6 +668,8 @@ namespace FS_LevelEditor
 
                 // Force the Awake() call when loading from save since it won't be called until the user selects the main object and the waypoints are enabled for the first time.
                 waypointComp.CallMethod("Awake");
+
+                if (targetObject is LE_Saw) waypointComp.SetProperty("WaitTime", LE_Saw.DefaultWaitTime);
             }
             else // Just link the ALREADY EXISTING data to the created waypoint.
             {
@@ -799,17 +869,6 @@ namespace FS_LevelEditor
             {
                 LE_Object editorObjectComp = Controls.Instance.currentGround.gameObject.GetComponentInParent<LE_Object>();
                 if (!editorObjectComp) return;
-                if (editorObjectComp.objectType == LE_Object.ObjectType.MOVING_PLATFORM && editorObjectComp.customWaypointSupport.targetWaypointsData.Count > 0)
-                {
-                    if (WaypointSupport.objectWithPlayerAbove != null)
-                    {
-                        Logger.DebugLog($"Player LOST collision with an object with global waypoints and went to a MP!");
-                        WaypointSupport.SetPlayerAbove(null);
-                        Controls.Instance.SetAsMovingPlatform(((LE_Moving_Platform)editorObjectComp).script);
-                    }
-                    return;
-                }
-
                 WaypointSupport waypointSupport = null;
 
                 if (editorObjectComp.customWaypointSupport && editorObjectComp.customWaypointSupport.targetWaypointsData.Count > 0) waypointSupport = editorObjectComp.customWaypointSupport;

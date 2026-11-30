@@ -232,6 +232,9 @@ namespace FS_LevelEditor.Editor
             }
             #endregion
 
+            // The world portal has no prefab in the bundle, it's built in code.
+            LE_World_Portal.Register(allCategoriesObjects, allCategoriesObjectsSorted, categoriesNames);
+
             #region Setup Gizmos
             gizmosRoot = Instantiate(bundle.LoadAsset<GameObject>("MoveObjectArrowsNew"));
             gizmosRoot.name = "MoveObjectArrows";
@@ -433,10 +436,8 @@ namespace FS_LevelEditor.Editor
             {
                 if (GetCollidingWithAnArrow() == GizmosArrow.None)
                 {
-                    if (CanSelectObjectWithRay(out GameObject obj))
+                    if (CanSelectObjectWithRay(out GameObject obj) && obj.TryGetComponent(out LE_Object objComp) && IsValidEventTarget(objComp))
                     {
-                        LE_Object objComp = obj.GetComponent<LE_Object>();
-
                         EditorUIManager.Instance.UpdateHittenTargetObjPanel(objComp.objectFullNameWithID);
                         if (Input.GetMouseButtonDown(0))
                         {
@@ -1875,6 +1876,11 @@ namespace FS_LevelEditor.Editor
         }
         #endregion
 
+        static bool IsValidEventTarget(LE_Object obj)
+        {
+            return obj.canBeUsedInEventsTab && !obj.isDeleted && !(obj.objectType.HasValue && LE_Object.IsWaypoint(obj.objectType.Value));
+        }
+
         void PreviewObject()
         {
             Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
@@ -2174,6 +2180,11 @@ namespace FS_LevelEditor.Editor
         public void SetSelectedObj(GameObject obj, SelectionType selectionType = SelectionType.Normal)
         {
             if (currentSelectedObj == obj) return;
+
+            // Release any focused input field BEFORE switching objects, otherwise it stays selected (e.g. after pressing Esc)
+            // and blocks the panel refresh, carrying its old value over to the next object.
+            if (UICamera.selectedObject && UICamera.selectedObject.GetComponent<UIInput>())
+                UICamera.selectedObject = null;
 
             if (obj && obj.name == gizmosRoot.name)
             {

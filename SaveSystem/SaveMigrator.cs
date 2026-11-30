@@ -6,7 +6,7 @@ namespace FS_LevelEditor.SaveSystem
 {
     public static class SaveMigrator
     {
-        public const int CURRENT_SCHEMA_VERSION = 2;
+        public const int CURRENT_SCHEMA_VERSION = 3;
 
         public static LevelData DeserializeLevelData(string json, string fileName)
         {
@@ -52,6 +52,10 @@ namespace FS_LevelEditor.SaveSystem
 
                     case 1:
                         MigrateV1ToV2(root);
+                        break;
+
+                    case 2:
+                        MigrateV2ToV3(root);
                         break;
                 }
 
@@ -384,6 +388,104 @@ namespace FS_LevelEditor.SaveSystem
                     }
                 }
             }
+        }
+
+        static void MigrateV2ToV3(JObject root)
+        {
+            // For V3, Saws and Moving Platforms no longer have their own (game's) waypoint system, they use the global waypoints system like everything else.
+            // - Their local waypoints (properties.waypoints) become global waypoints (waypoints), with the object's speed as each waypoint's MoveSpeed.
+            // - Saw: TravelBack/Loop -> wayMode, MovingSpeed -> movingSpeed, WaitTime -> waitTime.
+            // - MP: MovementMode -> wayMode, MoveSpeed -> movingSpeed.
+            // - These objects used to start moving when activated, so "Move At Start" takes the value of ActivateOnStart.
+            // Objects that were already using global waypoints (and no local ones) keep their global settings as they are.
+            const int SAW = (int)LE_Object.ObjectType.SAW;
+            const int MOVING_PLATFORM = (int)LE_Object.ObjectType.MOVING_PLATFORM;
+
+            var objects = SaveMigratorHelpers.EnumerateAllLevelObjects(root);
+            if (objects == null)
+                return;
+
+            foreach (var objNode in objects)
+            {
+                if (objNode is not JObject obj)
+                    continue;
+                if (obj["objectType"] is not JValue objectType || objectType.Type != JTokenType.Integer)
+                    continue;
+
+                int type = objectType.Value<int>();
+                if (type != SAW && type != MOVING_PLATFORM)
+                    continue;
+                if (obj["properties"] is not JObject properties)
+                    continue;
+
+                bool isSaw = type == SAW;
+                JArray localWaypoints = properties["waypoints"] as JArray;
+                JArray globalWaypoints = obj["waypoints"] as JArray;
+                bool hasLocal = localWaypoints != null && localWaypoints.Count > 0;
+                bool hasGlobal = globalWaypoints != null && globalWaypoints.Count > 0;
+
+                if (hasLocal && !hasGlobal)
+                {
+                    float speed = ReadFloat(properties, isSaw ? "MovingSpeed" : "MoveSpeed", isSaw ? 10f : 5f);
+                    float waitTime = isSaw ? ReadFloat(properties, "WaitTime", 0f) : 0f;
+
+                    int mode = 0; // NONE
+                    if (isSaw)
+                    {
+                        bool travelBack = ReadBool(properties, "TravelBack", true);
+                        bool loop = ReadBool(properties, "Loop", false);
+                        if (travelBack && !loop) mode = (int)WaypointMode.TRAVEL_BACK;
+                        else if (!travelBack && loop) mode = (int)WaypointMode.LOOP;
+                    }
+                    else if (properties["MovementMode"] is JValue modeValue)
+                    {
+                        mode = modeValue.Type == JTokenType.Integer ? modeValue.Value<int>()
+                             : (Enum.TryParse(modeValue.ToString(), true, out WaypointMode parsedMode) ? (int)parsedMode : (int)WaypointMode.TRAVEL_BACK);
+                    }
+                    else
+                    {
+                        mode = (int)WaypointMode.TRAVEL_BACK; // MP default.
+                    }
+
+                    foreach (var waypointNode in localWaypoints)
+                    {
+                        if (waypointNode is not JObject waypoint)
+                            continue;
+
+                        if (waypoint["properties"] is not JObject waypointProps)
+                        {
+                            waypointProps = new JObject();
+                            waypoint["properties"] = waypointProps;
+                        }
+                        if (!waypointProps.ContainsKey("WaitTime")) waypointProps["WaitTime"] = 0f;
+                        waypointProps["MoveSpeed"] = speed;
+                        waypointProps["StopHere"] = false;
+                        waypointProps["WhenReached"] = new JArray();
+                    }
+
+                    obj["waypoints"] = localWaypoints.DeepClone();
+                    obj["movingSpeed"] = speed;
+                    obj["waitTime"] = waitTime;
+                    obj["wayMode"] = mode;
+                    obj["moveStart"] = ReadBool(properties, "ActivateOnStart", true);
+                }
+                else if (hasLocal && hasGlobal)
+                {
+                    Logger.Warning($"[SAVE SYSTEM] [MIGRATOR] A {(isSaw ? "Saw" : "Moving Platform")} had both local and global waypoints, only the global ones were kept.");
+                }
+
+                // Remove the properties that don't exist anymore.
+                foreach (string removed in new[] { "waypoints", "TravelBack", "Loop", "WaitTime", "MovingSpeed", "MovementMode", "MoveSpeed" })
+                    properties.Remove(removed);
+            }
+        }
+        static float ReadFloat(JObject node, string name, float fallback)
+        {
+            return node[name] is JValue value && (value.Type == JTokenType.Float || value.Type == JTokenType.Integer) ? value.Value<float>() : fallback;
+        }
+        static bool ReadBool(JObject node, string name, bool fallback)
+        {
+            return node[name] is JValue value && value.Type == JTokenType.Boolean ? value.Value<bool>() : fallback;
         }
     }
 }

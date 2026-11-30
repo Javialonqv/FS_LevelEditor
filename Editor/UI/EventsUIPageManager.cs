@@ -1268,6 +1268,8 @@ namespace FS_LevelEditor.Editor.UI
 
         public void SetTargetObjectWithLE_Object(LE_Object obj)
         {
+            if (!obj.canBeUsedInEventsTab || (obj.objectType.HasValue && LE_Object.IsWaypoint(obj.objectType.Value))) return;
+
             targetObjInputField.SetText(obj.objectFullNameWithID);
 
             UpdateEventOptionsWithEvent(currentSelectedEvent);
@@ -1332,7 +1334,7 @@ namespace FS_LevelEditor.Editor.UI
             {
                 return screenObjectsSettings;
             }
-            else if (targetObj == LE_Object.ObjectType.DOOR || targetObj == LE_Object.ObjectType.DOOR_V2)
+            else if (targetObj == LE_Object.ObjectType.DOOR || targetObj == LE_Object.ObjectType.DOOR_V2 || targetObj == LE_Object.ObjectType.SHAFT_DOOR)
             {
                 return doorObjectsSettings;
             }
@@ -1516,7 +1518,7 @@ namespace FS_LevelEditor.Editor.UI
                 changeScreenTextToggle.Set(@event.changeScreenText);
                 screenNewTextField.SetText(@event.screenNewText);
             }
-            else if (@event.targetObjType == LE_Object.ObjectType.DOOR || @event.targetObjType == LE_Object.ObjectType.DOOR_V2)
+            else if (@event.targetObjType == LE_Object.ObjectType.DOOR || @event.targetObjType == LE_Object.ObjectType.DOOR_V2 || @event.targetObjType == LE_Object.ObjectType.SHAFT_DOOR)
             {
                 setDoorStateButton.SelectOption((int)@event.doorState);
             }

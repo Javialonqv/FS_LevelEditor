@@ -160,7 +160,7 @@ namespace FS_LevelEditor.Playmode
             var targetType = leEvent.targetObjType;
 
             // For doors - only check if target is a door
-            if ((targetType == LE_Object.ObjectType.DOOR || targetType == LE_Object.ObjectType.DOOR_V2)
+            if ((targetType == LE_Object.ObjectType.DOOR || targetType == LE_Object.ObjectType.DOOR_V2 || targetType == LE_Object.ObjectType.SHAFT_DOOR)
                 && leEvent.doorState != LE_Event.DoorState.Do_Nothing)
             {
                 return "Door_" + leEvent.doorState.ToString();

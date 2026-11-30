@@ -7,6 +7,7 @@ namespace FS_LevelEditor;
 public class LE_Power_Reciever : LE_Object
 {
     private InterrupteurController reciever;
+    public static readonly List<InterrupteurController> behaveLikeSwitchControllers = new();
 
     public override string[] EventsIDs =>
     [
@@ -20,7 +21,7 @@ public class LE_Power_Reciever : LE_Object
         return new Dictionary<string, object>
         {
             { "canBeUsed", true },
-            { "RevertOnOff", false },
+            { "BehaveLikeSwitch", false},
             { "WhenInvertingEvents", new List<LE_Event>() },
             { "WhenActivatingEvents", new List<LE_Event>() },
             { "WhenDeactivatingEvents", new List<LE_Event>() },
@@ -51,6 +52,13 @@ public class LE_Power_Reciever : LE_Object
         reciever.IGCType = ic.IGCType;
         reciever.ignoreColorPlane = true;
         reciever.ignoreLaser = true;
+        // With BehaveLikeSwitch ignoreLaser stays false so the taser can aim at and shoot it; LE_Power_Reciever_BeamPatch raises it while the beam checks.
+        behaveLikeSwitchControllers.RemoveAll(c => !c);
+        if (GetProperty<bool>("BehaveLikeSwitch"))
+        {
+            reciever.ignoreLaser = false;
+            behaveLikeSwitchControllers.Add(reciever);
+        }
         reciever.interactableWhileDodge = true;
         reciever.isImportant = true;
         reciever.laserOnly = true;
@@ -98,7 +106,7 @@ public class LE_Power_Reciever : LE_Object
 
     public override bool SetProperty(string name, object value)
     {
-        if (name == "canBeUsed" || name == "RevertOnOff")
+        if (name == "canBeUsed" || name == "BehaveLikeSwitch")
         {
             if (value is bool)
             {
@@ -177,7 +185,7 @@ public class LE_Power_Reciever : LE_Object
     /// </summary>
     public void OnBeamTurnedOff()
     {
-        if (reciever && reciever.activated && GetProperty<bool>("RevertOnOff"))
+        if (reciever && reciever.activated)
             reciever.DeactivateSwitch();
     }
 
@@ -209,4 +217,25 @@ public class LE_Power_Reciever : LE_Object
         eventExecuter.ExecuteEventsWithAndLogic((List<LE_Event>)properties["WhenInvertingEvents"], "WhenInvertingEvents", false);
     }
     
+}
+
+/// <summary>
+/// The taser's aiming, prompt and shot all require ignoreLaser = false, while the game's beam only activates a switch when ignoreLaser = true.
+/// For receivers with BehaveLikeSwitch, ignoreLaser stays false (taser works everywhere) and is raised only while the beam's Update runs.
+/// </summary>
+[HarmonyPatch(typeof(LightLaserController), "Update")]
+public static class LE_Power_Reciever_BeamPatch
+{
+    static void Prefix()
+    {
+        foreach (var c in LE_Power_Reciever.behaveLikeSwitchControllers)
+            if (c) c.ignoreLaser = true;
+    }
+
+    static Exception Finalizer(Exception __exception)
+    {
+        foreach (var c in LE_Power_Reciever.behaveLikeSwitchControllers)
+            if (c) c.ignoreLaser = false;
+        return __exception;
+    }
 }

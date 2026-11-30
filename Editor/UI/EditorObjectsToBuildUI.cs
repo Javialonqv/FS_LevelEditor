@@ -336,12 +336,37 @@ namespace FS_LevelEditor.Editor.UI
             {
                 // Do NOT throw the generic LoadAsset error, instead, if no icon can be found, throw a more specific error.
                 tex = AssetBundleLoader.LoadAsset<Texture>(objectType.ToString(), "leveleditoricons", false);
+                if (!tex && objectType == LE_Object.ObjectType.WORLD_PORTAL) tex = CreateWorldPortalIcon(); // No icon in the bundle for it.
                 if (tex)
                     iconCache[objectType] = tex;
                 else
                     Logger.Error($"Couldn't find the icon for object of type: {objectType}", true);
             }
             return tex;
+        }
+
+        // A simple ring so the world portal has a button icon without touching the icons bundle.
+        static Texture CreateWorldPortalIcon()
+        {
+            const int size = 128;
+            Texture2D icon = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // An upright rounded opening: ring + dark inside.
+                    float nx = (x - size / 2f) / (size * 0.28f);
+                    float ny = (y - size / 2f) / (size * 0.42f);
+                    float d = nx * nx + ny * ny;
+                    Color c = Color.clear;
+                    if (d < 1f) c = new Color(0.03f, 0.1f, 0.14f, 1f);
+                    if (d > 0.72f && d < 1f) c = new Color(0.2f, 0.9f, 1f, 1f);
+                    icon.SetPixel(x, y, c);
+                }
+            }
+            icon.Apply();
+            icon.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return icon;
         }
     }
 }

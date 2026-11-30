@@ -14,6 +14,38 @@ namespace FS_LevelEditor
         }
     }
 
+    public static class UIInputSelectionClamp
+    {
+        static readonly AccessTools.FieldRef<UIInput, int> selectionStart = AccessTools.FieldRefAccess<UIInput, int>("mSelectionStart");
+        static readonly AccessTools.FieldRef<UIInput, int> selectionEnd = AccessTools.FieldRefAccess<UIInput, int>("mSelectionEnd");
+        static readonly AccessTools.FieldRef<UIInput, string> value = AccessTools.FieldRefAccess<UIInput, string>("mValue");
+
+        public static void Clamp(UIInput input)
+        {
+            int length = string.IsNullOrEmpty(value(input)) ? 0 : value(input).Length;
+            selectionStart(input) = System.Math.Clamp(selectionStart(input), 0, length);
+            selectionEnd(input) = System.Math.Clamp(selectionEnd(input), 0, length);
+        }
+    }
+
+    [HarmonyPatch(typeof(UIInput), nameof(UIInput.ProcessEvent))]
+    public static class UIInputProcessEventClampPatch
+    {
+        public static void Prefix(UIInput __instance)
+        {
+            UIInputSelectionClamp.Clamp(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(UIInput), "Insert")]
+    public static class UIInputInsertClampPatch
+    {
+        public static void Prefix(UIInput __instance)
+        {
+            UIInputSelectionClamp.Clamp(__instance);
+        }
+    }
+
     // To prevent the exit popup from appearing in the main menu if the user is exiting from the LE pause.
     // Also to prevent it when it's inside of the LE menu (level selection).
     [HarmonyPatch(typeof(MenuController), nameof(MenuController.ShowExitConfirmationPopup))]
@@ -21,10 +53,14 @@ namespace FS_LevelEditor
     {
         public static bool Prefix()
         {
-            if (EditorController.Instance != null || LE_MenuUIManager.Instance.inLEMenu || LE_MenuUIManager.Instance.isInMidTransition)
+            if (EditorController.Instance != null)
             {
                 return false;
             }
+
+            var menu = LE_MenuUIManager.Instance;
+            if (menu != null && (menu.inLEMenu || menu.isInMidTransition))
+                return false;
 
             return true;
         }

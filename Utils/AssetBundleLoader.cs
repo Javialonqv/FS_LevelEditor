@@ -42,7 +42,7 @@ namespace FS_LevelEditor
 
         public static T LoadAsset<T>(string assetName, string bundleName, bool throwError = true) where T : Object
         {
-            if (!loadedBundles.ContainsKey(bundleName))
+            if (!loadedBundles.ContainsKey(bundleName) || loadedBundles[bundleName] == null)
             {
                 if (throwError)
                     Logger.Error("Couldn't find loaded asset bundle with name:" + bundleName);

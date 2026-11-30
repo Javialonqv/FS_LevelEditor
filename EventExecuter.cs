@@ -916,7 +916,7 @@ namespace FS_LevelEditor
                     targetObj.SetProperty("Text", @event.screenNewText);
                 }
             }
-            else if (targetObj is LE_Door || targetObj is LE_Door_V2)
+            else if (targetObj is LE_Door || targetObj is LE_Door_V2 || targetObj is LE_Shaft_Door)
             {
                 switch (@event.doorState)
                 {

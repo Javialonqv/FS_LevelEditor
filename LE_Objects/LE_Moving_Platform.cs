@@ -9,7 +9,6 @@ namespace FS_LevelEditor
     public class LE_Moving_Platform : LE_Object
     {
         public MovingPlatformController script;
-        bool willUseFakeActivation = false;
         bool isFakeActivated = false;
         bool objectStarted = false;
         bool? activationRequestedBeforeStart = null;
@@ -28,10 +27,7 @@ namespace FS_LevelEditor
         {
             return new Dictionary<string, object>()
             {
-                { "ActivateOnStart", true },
-                { "MovementMode", WaypointMode.TRAVEL_BACK },
-                { "MoveSpeed", 5f },
-                { "waypoints", new List<WaypointData>() }
+                { "ActivateOnStart", true }
             };
         }
 
@@ -53,10 +49,9 @@ namespace FS_LevelEditor
                 // Do this on ObjectStart 'cause MPs seem to be reseting it on start or something, idk. - Jav.
                 script.decelerationStartDistance = -1f;
 
-                // User will use GLOBAL waypoints to move this MP, instead of the local ones.
-                if (waypointSupport.targetWaypointsData.Count > 0 && customWaypointSupport.targetWaypointsData.Count == 0)
+                // The MP is moved by the global waypoint system (the whole object is moved), the game's MP script only handles the on/off look.
+                if (waypointSupport.targetWaypointsData.Count > 0)
                 {
-                    willUseFakeActivation = true;
                     // Remove the RigidBody because it causes problems.
                     Destroy(contentObject.GetComponent<Rigidbody>());
                 }
@@ -68,7 +63,8 @@ namespace FS_LevelEditor
             {
                 objectStarted = true;
 
-                if (GetProperty<bool>("ActivateOnStart") && !activationRequestedBeforeStart.HasValue) ActivateMP(true);
+                // The initial movement is up to the global "Move At Start" option (the platform only looks "on" while moving).
+                if (GetProperty<bool>("ActivateOnStart") && !activationRequestedBeforeStart.HasValue) ActivateMP(true, false);
 
                 if (activationRequestedBeforeStart.HasValue)
                 {
@@ -104,7 +100,7 @@ namespace FS_LevelEditor
             script.moveSoundLoop = t_movingPlatform.moveSoundLoop;
             script.moveSoundStop = t_movingPlatform.moveSoundStop;
             script.movingPlatform = true;
-            script.movingSpeed = GetProperty<float>("MoveSpeed");
+            script.movingSpeed = movingSpeed;
             script.offMesh = content.GetComponent<MeshRenderer>();
             script.onActivate = new UnityEngine.Events.UnityEvent();
             script.onDeactivate = new UnityEngine.Events.UnityEvent();
@@ -128,7 +124,7 @@ namespace FS_LevelEditor
             AccessTools.Field(scriptType, "audios").SetValue(script, content.GetComponents<AudioSource>());
             AccessTools.Field(scriptType, "cachedTransform").SetValue(script, content.transform);
             AccessTools.Field(scriptType, "canCallOnReachEvent").SetValue(script, false);
-            AccessTools.Field(scriptType, "m_originalMovingSpeed").SetValue(script, GetProperty<float>("MoveSpeed"));
+            AccessTools.Field(scriptType, "m_originalMovingSpeed").SetValue(script, movingSpeed);
             AccessTools.Field(scriptType, "rawUnitsPerSecond").SetValue(script, 3f);
 
             script.platformCollider.material = t_movingPlatform.platformCollider.material;
@@ -160,53 +156,12 @@ namespace FS_LevelEditor
                     return true;
                 }
             }
-            else if (name == "MoveSpeed")
-            {
-                if (value is string)
-                {
-                    if (Utils.TryParseFloat((string)value, out float result))
-                    {
-                        properties["MoveSpeed"] = result;
-                        return true;
-                    }
-                }
-                else if (value is float)
-                {
-                    properties["MoveSpeed"] = (float)value;
-                    return true;
-                }
-            }
-            else if (name == "MovementMode")
-            {
-                if (value is int)
-                {
-                    properties["MovementMode"] = (WaypointMode)value;
-                    return true;
-                }
-                else if (value is WaypointMode)
-                {
-                    properties["MovementMode"] = value;
-                    return true;
-                }
-            }
-            else if (name == "waypoints")
-            {
-                if (value is List<WaypointData>)
-                {
-                    properties["waypoints"] = value;
-                }
-            }
 
             return base.SetProperty(name, value);
         }
         public override bool TriggerAction(string actionName)
         {
-            if (actionName == "AddWaypoint")
-            {
-                customWaypointSupport.AddWaypoint();
-                return true;
-            }
-            else if (actionName == "Activate")
+            if (actionName == "Activate")
             {
                 ActivateMP(true);
                 return true;
@@ -221,7 +176,7 @@ namespace FS_LevelEditor
                 // Check if the platform is currently active
                 bool isActive;
                 if (!objectStarted && PlayModeController.Instance) isActive = activationRequestedBeforeStart ?? GetProperty<bool>("ActivateOnStart");
-                else isActive = (willUseFakeActivation || script.currentWaypoint == null) ? isFakeActivated : script.activated;
+                else isActive = isFakeActivated;
                 if (isActive)
                 {
                     TriggerAction("Deactivate");
@@ -236,7 +191,9 @@ namespace FS_LevelEditor
             return base.TriggerAction(actionName);
         }
 
-        void ActivateMP(bool activate)
+        /// <param name="activate">True to turn the platform on, false to turn it off.</param>
+        /// <param name="affectMovement">If true, activating also (re)starts the waypoint movement and deactivating pauses it.</param>
+        void ActivateMP(bool activate, bool affectMovement = true)
         {
             // Spawned (or activated) before its waypoints exist: they're set up in ObjectStart, which for objects that start disabled only runs on the next frame after spawning.
             if (!objectStarted && PlayModeController.Instance)
@@ -245,25 +202,57 @@ namespace FS_LevelEditor
                 return;
             }
 
-            // User will be using GLOBAL waypoints.
-            if (willUseFakeActivation || script.currentWaypoint == null)
+            // The global waypoint system moves the platform. The "on" look is only shown while it is moving (see OnWaypointMovementLeg...).
+            isFakeActivated = activate;
+
+            if (affectMovement && PlayModeController.Instance && waypointSupport && waypointSupport.targetWaypointsData.Count > 0)
             {
-                // Just fake it. Global waypoints will do the rest of the moving logic.
                 if (activate)
-                    script.SetOnMaterials();
+                    waypointSupport.StartObjectMovement();
                 else
-                    script.SetOffMaterials();
-
-                isFakeActivated = activate;
-
-                return;
+                    waypointSupport.StopObjectMovement();
             }
+        }
 
-            // Activate the MP for real.
-            if (activate)
-                script.Activate();
-            else
-                script.Deactivate();
+        // Like the game's MovingPlatformController: the platform looks "on" (and plays its sounds) only while it's moving, and "off" when it stops
+        // (waits at a waypoint, Stop Here, or the final waypoint without looping back). Going straight to the next waypoint keeps it on.
+        bool lookingMoving = false;
+
+        public override void OnWaypointMovementLegStarted()
+        {
+            if (!PlayModeController.Instance || !script || lookingMoving) return;
+            lookingMoving = true;
+
+            script.SetOnMaterials();
+
+            if (!script.playMoveSound) return;
+            AudioSource[] audios = contentObject.GetComponents<AudioSource>();
+            if (audios.Length > 0 && audios[0] && audios[0].isActiveAndEnabled && script.moveSound)
+            {
+                audios[0].Stop();
+                audios[0].clip = script.moveSound;
+                audios[0].loop = false;
+                audios[0].Play();
+            }
+            script.PlayMoveLoopSound();
+        }
+        public override void OnWaypointMovementLegFinished(bool movementContinuesImmediately)
+        {
+            if (!PlayModeController.Instance || !script || movementContinuesImmediately || !lookingMoving) return;
+            lookingMoving = false;
+
+            script.SetOffMaterials();
+
+            if (!script.playMoveSound) return;
+            AudioSource[] audios = contentObject.GetComponents<AudioSource>();
+            if (audios.Length > 1 && audios[1]) audios[1].Stop();
+            if (audios.Length > 0 && audios[0] && audios[0].isActiveAndEnabled && script.moveSoundStop)
+            {
+                audios[0].Stop();
+                audios[0].clip = script.moveSoundStop;
+                audios[0].loop = false;
+                audios[0].Play();
+            }
         }
 
         void SetMeshOnEditor(bool isPlatformActive)

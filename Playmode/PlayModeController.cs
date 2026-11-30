@@ -94,6 +94,9 @@ namespace FS_LevelEditor.Playmode
                 allCategoriesObjectsSorted.Add(categoryObjects);
             }
 
+            // The world portal has no prefab in the bundle, it's built in code.
+            LE_World_Portal.Register(allCategoriesObjects, allCategoriesObjectsSorted, categories);
+
             otherObjectsFromBundle = LEBundle.LoadAsset<GameObject>("OtherObjects").GetChilds();
 
             #region Setup OST

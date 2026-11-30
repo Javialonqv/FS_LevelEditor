@@ -46,8 +46,6 @@ namespace FS_LevelEditor.Editor.UI
         #region Rules/Patterns For Object Specific Props Creation
         static readonly Dictionary<(LE_Object.ObjectType objType, string propName), string> objectPropsTooltips = new Dictionary<(LE_Object.ObjectType objType, string propName), string>
         {
-            { (LE_Object.ObjectType.SAW, "TravelBack"), "TravelBackTooltip" },
-            { (LE_Object.ObjectType.SAW, "Loop"),       "LoopTooltip" },
             { (LE_Object.ObjectType.DEATH_TRIGGER_WAYPOINT, "RotatePlayer"), "RotatePlayerTooltip" },
             { (LE_Object.ObjectType.TRIGGER, "ExecIfInside"), "ExecIfInsideTooltip" },
             { (LE_Object.ObjectType.TRIGGER, "ExecIfDespawned"), "ExecIfDespawnedTooltip" },
@@ -57,7 +55,8 @@ namespace FS_LevelEditor.Editor.UI
         static readonly List<(LE_Object.ObjectType objType, string propName)> objectPropsWithNoYChange = new()
         {
             (LE_Object.ObjectType.DOOR, "InitialStateAuto"), // InitialStateAuto will be in the same position as InitialState.
-			(LE_Object.ObjectType.DOOR_V2, "InitialStateAuto") // Same for Door V2.
+			(LE_Object.ObjectType.DOOR_V2, "InitialStateAuto"), // Same for Door V2.
+			(LE_Object.ObjectType.SHAFT_DOOR, "InitialStateAuto")
 		};
         static readonly Dictionary<string, Color> colorsForButtons = new Dictionary<string, Color>()
         {
@@ -122,6 +121,8 @@ namespace FS_LevelEditor.Editor.UI
             { (LE_Object.ObjectType.DOOR, "InitialStateAuto"), ("IsAuto", true) },
             { (LE_Object.ObjectType.DOOR_V2, "InitialState"), ("IsAuto", false) },
             { (LE_Object.ObjectType.DOOR_V2, "InitialStateAuto"), ("IsAuto", true) },
+            { (LE_Object.ObjectType.SHAFT_DOOR, "InitialState"), ("IsAuto", false) },
+            { (LE_Object.ObjectType.SHAFT_DOOR, "InitialStateAuto"), ("IsAuto", true) },
 
             { (LE_Object.ObjectType.LASER, "Damage"), ("InstaKill", false) },
             { (LE_Object.ObjectType.LASER, "OffDuration"), ("Blinking", true) },
@@ -133,12 +134,11 @@ namespace FS_LevelEditor.Editor.UI
 			{ (LE_Object.ObjectType.TRIGGER, "AddWaypoint"), ("not_waypoints||TriggerMode", TriggerMode.LOOK) },
 			{ (LE_Object.ObjectType.TRIGGER, "LookMode"), ("TriggerMode", TriggerMode.LOOK) },
 			{ (LE_Object.ObjectType.TRIGGER, "LookDelay"), ("TriggerMode", TriggerMode.LOOK) },
+			{ (LE_Object.ObjectType.TRIGGER, "IgnoreIfBehindWall"), ("TriggerMode", TriggerMode.LOOK) },
 
 			{ (LE_Object.ObjectType.SWITCH, "OnlyByTaser"), ("CanUseTaser", true) },
             { (LE_Object.ObjectType.END_TRIGGER, "TitleCardText"), ("TitleCard", true) },
             { (LE_Object.ObjectType.POINT_LIGHT, "SpotAngle"), ("Type", LE_Point_Light.Type.SPOT) },
-
-            { (LE_Object.ObjectType.SAW, "WaitTime"), ("waypoints", null) }, // If it's checking for waypoints, the code already checks if the list count is greater than 0.
 
 #if EXP_ONLY
 			{ (LE_Object.ObjectType.KEYPAD, "AlternativeComb"), ("Alternative", true) }
@@ -146,12 +146,6 @@ namespace FS_LevelEditor.Editor.UI
         };
         static readonly Dictionary<LE_Object.ObjectType, string> addWaypointBtnLocKeys = new Dictionary<LE_Object.ObjectType, string>()
         {
-            { LE_Object.ObjectType.SAW, "AddSawWaypoint" },
-            { LE_Object.ObjectType.SAW_WAYPOINT, "AddSawWaypoint" },
-
-            { LE_Object.ObjectType.MOVING_PLATFORM, "AddMovingPlatformWaypoint" },
-            { LE_Object.ObjectType.MOVING_PLATFORM_WAYPOINT, "AddMovingPlatformWaypoint" },
-
             { LE_Object.ObjectType.DEATH_TRIGGER, "AddDeathTriggerWaypoint" },
 
             { LE_Object.ObjectType.TRIGGER, "AddTriggerLookArea" },
@@ -1710,16 +1704,6 @@ namespace FS_LevelEditor.Editor.UI
         }
         public void SetPropertyWithToggle(LE_Object.ObjectType? type, string propertyName, bool newValue)
         {
-            switch (propertyName)
-            {
-                case "TravelBack":
-                    SetSawTravelBackORLoop(newValue, false);
-                    break;
-                case "Loop":
-                    SetSawTravelBackORLoop(false, newValue);
-                    break;
-            }
-
             if (SetPropertyForCurrentSelectedObjects(propertyName, newValue))
             {
                 EditorController.Instance.levelHasBeenModified = true;
@@ -1793,33 +1777,6 @@ namespace FS_LevelEditor.Editor.UI
             }
 
             return false;
-        }
-
-        // Extra functions for specific things for specific attributes for specific objects LOL.
-        void SetSawTravelBackORLoop(bool travelBack, bool loop)
-        {
-            // This is to always enable one or the other, but NEVER both of the toggles, only one or the other.
-            // To avoid bugs, only change the values when at least one of the bools is true.
-
-            var travelBackToggle = attributesPanels[LE_Object.ObjectType.SAW].GetChildAt("TravelBack/Toggle").GetComponent<UIToggle>();
-            var loopToggle = attributesPanels[LE_Object.ObjectType.SAW].GetChildAt("Loop/Toggle").GetComponent<UIToggle>();
-
-            if (travelBack && !loop)
-            {
-                travelBackToggle.Set(true);
-                if (loopToggle.isChecked) loopToggle.Set(false);
-
-                EditorController.Instance.currentSelectedObjComponent.SetProperty("TravelBack", true);
-                EditorController.Instance.currentSelectedObjComponent.SetProperty("Loop", false);
-            }
-            if (!travelBack && loop)
-            {
-                if (travelBackToggle.isChecked) travelBackToggle.Set(false);
-                loopToggle.Set(true);
-
-                EditorController.Instance.currentSelectedObjComponent.SetProperty("TravelBack", false);
-                EditorController.Instance.currentSelectedObjComponent.SetProperty("Loop", true);
-            }
         }
 
         T? GetPropForAllSelectedObjects<T>(Func<LE_Object, T> func, Func<LE_Object, bool> filter = null) where T : struct

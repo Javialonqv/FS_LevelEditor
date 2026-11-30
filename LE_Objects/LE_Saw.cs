@@ -10,17 +10,20 @@ namespace FS_LevelEditor
 
         ScieScript sawScript;
 
+        public const float DefaultWaitTime = 0.01f; // Default wait time (object and new waypoints), so saws turn to face the next waypoint like in the main game.
+
+        public LE_Saw()
+        {
+            movingSpeed = 10f; // Saws used to have their own "MovingSpeed" property with 10 as default, keep it for new saws. Loaded levels overwrite this.
+            waitTime = DefaultWaitTime;
+        }
+
         public static Dictionary<string, object> GetDefaultProperties()
         {
             return new Dictionary<string, object>()
             {
                 { "ActivateOnStart", true },
-                { "TravelBack", true },
-                { "Loop", false },
-                { "Damage", 50 },
-                { "WaitTime", 0f },
-                { "MovingSpeed", 10f },
-                { "waypoints", new List<WaypointData>() }
+                { "Damage", 50 }
             };
         }
 
@@ -74,7 +77,7 @@ namespace FS_LevelEditor
             script.m_damageCollider = content.GetComponent<BoxCollider>();
             script.m_audioSource = content.GetComponent<AudioSource>();
             script.movingSaw = false;
-            script.movingSpeed = (float)GetProperty("MovingSpeed");
+            script.movingSpeed = movingSpeed;
             script.forcedHeading = true;
             script.allowSideRotation = false;
             script.sideSpeedMultiplier = 5;
@@ -142,29 +145,6 @@ namespace FS_LevelEditor
                     return true;
                 }
             }
-            else if (name == "TravelBack")
-            {
-                if (value is bool)
-                {
-                    properties["TravelBack"] = (bool)value;
-                    return true;
-                }
-            }
-            else if (name == "Loop")
-            {
-                if (value is bool)
-                {
-                    properties["Loop"] = (bool)value;
-                    return true;
-                }
-            }
-            else if (name == "waypoints") // For now, this is only called when loading the level...
-            {
-                if (value is List<WaypointData>)
-                {
-                    properties["waypoints"] = value;
-                }
-            }
             else if (name == "Damage")
             {
                 if (value is string)
@@ -181,59 +161,26 @@ namespace FS_LevelEditor
                     return true;
                 }
             }
-            else if (name == "WaitTime")
-            {
-                if (value is string)
-                {
-                    if (Utils.TryParseFloat((string)value, out float result))
-                    {
-                        properties["WaitTime"] = result;
-                        return true;
-                    }
-                }
-                else if (value is float)
-                {
-                    properties["WaitTime"] = (float)value;
-                    return true;
-                }
-            }
-            else if (name == "MovingSpeed")
-            {
-                if (value is string)
-                {
-                    if (Utils.TryParseFloat((string)value, out float result))
-                    {
-                        properties["MovingSpeed"] = result;
-                        return true;
-                    }
-                }
-                else if (value is float)
-                {
-                    properties["MovingSpeed"] = (float)value;
-                    return true;
-                }
-            }
             return base.SetProperty(name, value);
         }
         public override bool TriggerAction(string actionName)
         {
-            if (actionName == "AddWaypoint")
-            {
-                customWaypointSupport.AddWaypoint();
-                return true;
-            }
-            else if (actionName == "Activate")
+            if (actionName == "Activate")
             {
                 // Make sure this only gets called WHEN IT SHOULD BE, Activate and Deactivate are just inverting the bool, so if the saw is already activated, calling Activate will deactivate it, which is not what we want.
                 if (!script.activated)
+                {
                     script.Activate();
+                }
                 return true;
             }
             else if (actionName == "Deactivate")
             {
                 // Make sure this only gets called WHEN IT SHOULD BE, Activate and Deactivate are just inverting the bool, so if the saw is already activated, calling Activate will deactivate it, which is not what we want.
                 if (script.activated)
+                {
                     script.Deactivate();
+                }
                 return true;
             }
             else if (actionName == "ToggleActivated")

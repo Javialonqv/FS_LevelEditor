@@ -47,6 +47,7 @@ namespace FS_LevelEditor
 
             HarmonyInstance = new Harmony("com.javialon_qv.leveleditor");
             HarmonyInstance.PatchAll();
+            FS_LevelEditor.Playmode.Patches.PortalRaycastPatch.Apply(HarmonyInstance);
 
             SceneManager.sceneLoaded += OnSceneWasLoaded;
 

@@ -94,7 +94,16 @@ namespace FS_LevelEditor
             POWER_BEAM,
             POWER_RECIEVER,
             TRIGGER_LOOK_AREA_WAYPOINT,
-            POCKET_MIRROR
+            POCKET_MIRROR,
+            WALL_WITH_HOLE,
+            HALF_FORWARD_SHAFT,
+            FORWARD_SHAFT,
+            FORWARD_UP_SHAFT,
+            TURN_SHAFT,
+            CORNER_TURN_SHAFT,
+            RIGHT_OPEN_SHAFT,
+            SHAFT_DOOR,
+            WORLD_PORTAL,
         }
 
         // This is used to specify the objects that use the same snap triggers.
@@ -120,7 +129,18 @@ namespace FS_LevelEditor
                 ObjectType.RGB_WALL,
 
                 ObjectType.DOOR,
-                ObjectType.DOOR_V2
+                ObjectType.DOOR_V2,
+                ObjectType.WALL_WITH_HOLE
+                } },
+            // Shafts (and the wall with a hole) snap to each other's openings.
+            { "SHAFT", new List<ObjectType>(){
+                ObjectType.HALF_FORWARD_SHAFT,
+                ObjectType.FORWARD_SHAFT,
+                ObjectType.FORWARD_UP_SHAFT,
+                ObjectType.TURN_SHAFT,
+                ObjectType.CORNER_TURN_SHAFT,
+                ObjectType.RIGHT_OPEN_SHAFT,
+                ObjectType.SHAFT_DOOR
                 } },
             { "LIGHT", new List<ObjectType>(){
                 ObjectType.DIRECTIONAL_LIGHT,
@@ -139,8 +159,6 @@ namespace FS_LevelEditor
 
         public readonly static Dictionary<ObjectType, Type> customWaypointSupports = new Dictionary<ObjectType, Type>()
         {
-            { ObjectType.SAW, typeof(SawWaypointSupport) },
-            { ObjectType.MOVING_PLATFORM, typeof(MovingPlatformWaypointSupport) },
             { ObjectType.DEATH_TRIGGER, typeof(DeathTriggerWaypointSupport) },
             { ObjectType.SEQUENCE, typeof(SequencerWaypointSupport) },
             { ObjectType.TRIGGER, typeof(TriggerLookAreaWaypointSupport) }
@@ -158,7 +176,7 @@ namespace FS_LevelEditor
             { ObjectType.MINE, new Vector3(0.6f, 0.5f, 0.6f) },
             { ObjectType.X_WALL, new Vector3(1, 1, 0.85f) },
             { ObjectType.WINDOW, new Vector3(1,1, 0.951f) },
-            { ObjectType.TRIGGER_LOOK_AREA_WAYPOINT }
+            { ObjectType.WORLD_PORTAL, new Vector3(2f, 3f, 1f) }
         };
 
         public static Dictionary<ObjectType, HashSet<int>> alreadyUsedIDsPerType = new Dictionary<ObjectType, HashSet<int>>();
@@ -1209,6 +1227,14 @@ namespace FS_LevelEditor
 
             return true;
         }
+
+        /// <summary>Called by the global waypoint system when this object starts moving towards a waypoint.</summary>
+        public virtual void OnWaypointMovementLegStarted() { }
+        /// <summary>
+        /// Called by the global waypoint system when this object reached a waypoint or its movement was stopped mid-way.
+        /// <paramref name="movementContinuesImmediately"/> is true when it'll go straight to the next waypoint (no wait time, no stop, not the final waypoint).
+        /// </summary>
+        public virtual void OnWaypointMovementLegFinished(bool movementContinuesImmediately) { }
 
         public bool HasWaypoints()
         {

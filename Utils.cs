@@ -748,9 +748,6 @@ namespace FS_LevelEditor
                     }
                     return newList;
 
-                case LE_SawWaypointSerializable waypoint:
-                    return new LE_SawWaypointSerializable(waypoint);
-
                 case LE_Event @event:
                     return new LE_Event(@event);
 

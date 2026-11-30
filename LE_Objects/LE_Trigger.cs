@@ -48,6 +48,7 @@ namespace FS_LevelEditor
                 { "TriggerMode", TriggerMode.ONCE },
                 { "LookMode", LookMode.ONCE },
                 { "LookDelay", 0f },
+                { "IgnoreIfBehindWall", false },
                 { "waypoints", new List<WaypointData>() },
                 { "OnEnter", new List<LE_Event>() },
                 { "OnExit", new List<LE_Event>() },
@@ -209,6 +210,14 @@ namespace FS_LevelEditor
                     return true;
                 }
             }
+            else if (name == "IgnoreIfBehindWall")
+            {
+                if (value is bool)
+                {
+                    properties[name] = (bool)value;
+                    return true;
+                }
+            }
             else if (name == "ExecIfInside")
             {
                 if (value is bool)
@@ -245,7 +254,7 @@ namespace FS_LevelEditor
                 if (area)
                 {
                     area.transform.localPosition = Vector3.forward * 3f;
-                    area.transform.localScale = Vector3.one * 3f;
+                    area.transform.localScale = new Vector3(4f, 4f, 0.01f);
                 }
                 return true;
             }
@@ -319,7 +328,25 @@ namespace FS_LevelEditor
                 if (tMin > tMax) return false;
             }
 
-            return tMax >= 0f;
+            if (tMax < 0f) return false;
+
+            if (GetProperty<bool>("IgnoreIfBehindWall"))
+            {
+                // cam.forward is unit length, so t is the world distance to the area's entry point.
+                float dist = Mathf.Max(tMin, 0f);
+                if (dist > 0f)
+                {
+                    var hits = Physics.RaycastAll(cam.position, cam.forward, dist, ~0, QueryTriggerInteraction.Ignore);
+                    foreach (var hit in hits)
+                    {
+                        if (hit.collider.GetComponentInParent<Controls>() != null) continue; // Ignore the player itself
+                        if (hit.collider.transform.IsChildOf(transform)) continue; // Ignore this trigger's own colliders
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         void ExecuteOnLookEnterEvents()

@@ -25,7 +25,6 @@ namespace FS_LevelEditor
             {
                 { "ActivateOnStart", false },
                 { "BeamThickness", DefaultBeamThickness },
-
                 { "onTurnOn", new List<LE_Event>() },
                 { "onTurnOff", new List<LE_Event>() }
             };

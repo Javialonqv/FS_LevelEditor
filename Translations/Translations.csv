@@ -108,11 +108,11 @@ ColorHex,Color (Hex),Color (Hex),Колір (Hex)
 Intensity,Intensity,Intensidad,Інтенсивність
 Range,Range,Rango,Діапазон
 ActivateOnStart,Start Enabled,Activar Al Inicio,Активувати на старті
-RevertOnOff,Revert On Off,,
+BehaveLikeSwitch,Behave like Switch,,
 BeamThickness,Beam Thickness,Grosor del Rayo,Товщина променя
 Damage,Damage,Daño,Шкода
 TravelBack,Travel Back,Regresarse,Повернутись назад
-AddGlobalWaypoint,+ Add Global Waypoint,+ Añadir Waypoint Global,+ Додати глобальну точку переміщення
+AddGlobalWaypoint,+ Add Waypoint,+ Añadir Waypoint Global,+ Додати глобальну точку переміщення
 AddSawWaypoint,+ Add Saw Waypoint,+ Añadir Waypoint de Sierra,+ Додати точку переміщення пили
 AddMovingPlatformWaypoint,+ Add Moving Platform Waypoint,+ Añadir Waypoint de Plataforma,+ Додати точку переміщення платформ
 WaitTime,Wait Time,Tiempo de Espera,Час очікування
@@ -261,6 +261,7 @@ Snow,Snow,,
 LookMode,Look Mode,Modo de Mirada,
 AddTriggerLookArea,+ Add Look Area,+ Añadir Área de Mirada,
 LookDelay,Look Delay,Retraso de Mirada,
+IgnoreIfBehindWall,Ignore If Behind Wall,Ignorar Si Está Detrás de una Pared,
 events.onTurnOn,When Turned On,Cuando Se Enciende,Коли увімкнено
 events.onTurnOff,When Turned Off,Cuando Se Apaga,Коли вимкнено
 PowerBeamOptions,POWER BEAM OPTIONS,OPCIONES DEL RAYO DE ENERGÍA,ПАРАМЕТРИ ПРОМЕНЯ ЕНЕРГІЇ
@@ -272,3 +273,12 @@ ChangeThickness,Change Thickness,Cambiar Grosor,Змінити товщину
 CombineStaticMeshes,Combine Static Meshes (Experimental),Combinar Mallas Estáticas (Experimental),Об'єднувати статичні меші (експериментально)
 object.TRIGGER_LOOK_AREA_WAYPOINT,Look Area,Área de Mirada,Область погляду
 object.POCKET_MIRROR,Pocket Mirror,Espejo de Bolsillo,Кишенькове дзеркало
+object.WALL_WITH_HOLE,Wall With Hole,Pared Con Agujero,Стіна з отвором
+object.HALF_FORWARD_SHAFT,Half Forward Shaft,Conducto Recto Corto,Коротка пряма шахта
+object.FORWARD_SHAFT,Forward Shaft,Conducto Recto,Пряма шахта
+object.FORWARD_UP_SHAFT,Forward Up Shaft,Conducto Recto Ascendente,Пряма шахта вгору
+object.TURN_SHAFT,Turn Shaft,Conducto Curvo,Шахта з поворотом
+object.CORNER_TURN_SHAFT,Corner Turn Shaft,Conducto en Esquina,Кутова шахта
+object.RIGHT_OPEN_SHAFT,Right Open Shaft,Conducto Abierto a la Derecha,Шахта з бічним отвором
+object.SHAFT_DOOR,Shaft Door,Puerta de Conducto,Двері шахти
+object.WORLD_PORTAL,World Portal,Portal,Портал

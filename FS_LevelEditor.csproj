@@ -148,6 +148,11 @@
 		<Compile Include="LE_Objects\LE_Destructible_Wall.cs" />
 		<Compile Include="LE_Objects\LE_Door.cs" />
 		<Compile Include="LE_Objects\LE_Door_V2.cs" />
+		<Compile Include="LE_Objects\LE_Shaft_Door.cs" />
+		<Compile Include="LE_Objects\LE_World_Portal.cs" />
+		<Compile Include="Utils\WorldPortals.cs" />
+		<Compile Include="Utils\PortalPhysics.cs" />
+		<Compile Include="Playmode\Patches\PortalRaycastPatch.cs" />
 		<Compile Include="LE_Objects\LE_Gun.cs" />
 		<Compile Include="LE_Objects\LE_Jetpack.cs" />
 		<Compile Include="LE_Objects\LE_Keypad.cs" />
@@ -158,7 +163,6 @@
 		<Compile Include="LE_Objects\LE_Trigger.cs" />
 		<Compile Include="LE_Objects\LE_Vent_With_Smoke_Cyan.cs" />
 		<Compile Include="LE_Objects\LE_Waypoint.cs" />
-		<Compile Include="LE_Objects\Waypoints\LE_Moving_Platform_Waypoint.cs" />
 		<Compile Include="Logger.cs" />
 		<Compile Include="Misc\GlobalScaleChanger.cs" />
 		<Compile Include="Misc\RotationTweener.cs" />
@@ -191,7 +195,6 @@
 		<Compile Include="LE_Objects\LE_Directional_Light.cs" />
 		<Compile Include="LE_Objects\LE_Pressure_Plate.cs" />
 		<Compile Include="LE_Objects\LE_Saw.cs" />
-		<Compile Include="LE_Objects\Waypoints\LE_Saw_Waypoint.cs" />
 		<Compile Include="LE_Objects\LE_Screen.cs" />
 		<Compile Include="LE_Objects\LE_Switch.cs" />
 		<Compile Include="LE_Objects\LE_Vent_With_Smoke_Green.cs" />
@@ -224,10 +227,7 @@
 		<Compile Include="Utils\ScreenTemplateExpander.cs" />
 		<Compile Include="WaypointSupports\DeathTriggerWaypointSupport.cs" />
 		<Compile Include="WaypointSupports\TriggerLookAreaWaypointSupport.cs" />
-		<Compile Include="WaypointSupports\MovingPlatformWaypointSupport.cs" />
-		<Compile Include="WaypointSupports\SawWaypointSupport.cs" />
 		<Compile Include="WaypointSupports\SequencerWaypointSupport.cs" />
-		<Compile Include="WaypointSupports\WaypointRotationApplier.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
