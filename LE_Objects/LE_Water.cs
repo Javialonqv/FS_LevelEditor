@@ -189,7 +189,7 @@ namespace FS_LevelEditor
                 planarReflection.WaterMaterials = new Material[] { waterMat };
                 planarReflection.reflectionMask = 32771;
                 planarReflection.farClipPlane = 300f;
-                planarReflection.renderShadows = false;
+                planarReflection.renderShadows = true;
 
                 ApplyWaterMaterialColors();
             }
