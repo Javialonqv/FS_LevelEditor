@@ -20,9 +20,10 @@ namespace FS_LevelEditor.Editor
         // Alright, but at least make the code somehow readable lmao. - Jav.
         bool rotationInitialized;
 
-        private const float MIN_MOVE_SPEED = 5f;
+        private const float MIN_MOVE_SPEED = 1f;
         private const float MAX_MOVE_SPEED = 60f;
         private const float SPEED_CHANGE_RATE = 5f;
+        private const float SPEED_CHANGE_RATE_WHEN_CLOSE_TO_ZERO = 1f;
 
         Vector3 dragOrigin;
         float dragSpeed = 0.1f;
@@ -130,7 +131,10 @@ namespace FS_LevelEditor.Editor
             {
                 if (scrollDelta > 0)
                 {
-                    moveSpeed += SPEED_CHANGE_RATE;
+                    if (moveSpeed >= 5)
+                        moveSpeed += SPEED_CHANGE_RATE;
+                    else
+                        moveSpeed += SPEED_CHANGE_RATE_WHEN_CLOSE_TO_ZERO; // Special case for when the user is at speed 5 or below.
                     moveSpeed = Mathf.Clamp(moveSpeed, MIN_MOVE_SPEED, MAX_MOVE_SPEED);
                     Logger.DebugLog("New move speed: " + moveSpeed);
 
@@ -142,7 +146,10 @@ namespace FS_LevelEditor.Editor
                 }
                 else if (scrollDelta < 0)
                 {
-                    moveSpeed -= SPEED_CHANGE_RATE;
+                    if (moveSpeed > 5)
+                        moveSpeed -= SPEED_CHANGE_RATE;
+                    else
+                        moveSpeed -= SPEED_CHANGE_RATE_WHEN_CLOSE_TO_ZERO; // Special case for when the user is at speed 5 or below.
                     moveSpeed = Mathf.Clamp(moveSpeed, MIN_MOVE_SPEED, MAX_MOVE_SPEED);
                     Logger.DebugLog("New move speed: " + moveSpeed);
 
